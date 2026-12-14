@@ -1,0 +1,102 @@
+{
+  "id": "ps1",
+  "title": "PS1 Retro Low-Poly",
+  "description": "Low-poly faceted geometry, vertex snapping, pixelated internal buffer, fog, and limited retro palette.",
+  "render": {
+    "aspect_ratios": {
+      "9:16": [
+        1080,
+        1920
+      ],
+      "16:9": [
+        1920,
+        1080
+      ]
+    },
+    "internal_resolution": {
+      "9:16": [
+        270,
+        480
+      ],
+      "16:9": [
+        320,
+        240
+      ]
+    },
+    "image_rendering": "pixelated",
+    "antialias": false,
+    "fps": 24
+  },
+  "visual_identity": {
+    "bg_primary": "#161822",
+    "bg_secondary": "#2A2F45",
+    "fog_color": "#1E2233",
+    "fog_near": 6.0,
+    "fog_far": 22.0,
+    "accent": "#E8B04B",
+    "text_primary": "#F2E9D8",
+    "shading": "flatShading_unlit_or_vertex_lit"
+  },
+  "shader_and_rig": {
+    "material": "MeshLambertMaterial({ flatShading: true })",
+    "vertex_snap_grid": 0.04,
+    "character_segments": {
+      "head": [
+        8,
+        6
+      ],
+      "torso": [
+        6,
+        1
+      ],
+      "limbs": [
+        5,
+        1
+      ]
+    },
+    "face_texture_size": 128,
+    "face_filter": "NearestFilter"
+  },
+  "camera_and_lighting": {
+    "fov": 48,
+    "ambient_intensity": 0.75,
+    "key_light_intensity": 1.1,
+    "shadows": false
+  },
+  "project_title": "Con Hem Sau Mua - Retro Low-Poly",
+  "aspect_ratio": "16:9",
+  "active_lessons": [
+    {
+      "timestamp": "2026-12-08T00:00:00",
+      "theme": "global",
+      "category": "render",
+      "mistake": "Using requestAnimationFrame causes non-deterministic/frozen frames in HyperFrames.",
+      "fix_rule": "Always pass preserveDrawingBuffer: true and drive all animation + renderer.render() from GSAP onUpdate(tl.time()).",
+      "verified_frame": ""
+    },
+    {
+      "timestamp": "2026-12-08T00:00:00",
+      "theme": "global",
+      "category": "collision",
+      "mistake": "Props like tables or balls clip through character torso or legs.",
+      "fix_rule": "Compute THREE.Box3 for every character and prop and enforce zero AABB penetration in scene_bounds.json before rendering.",
+      "verified_frame": ""
+    },
+    {
+      "timestamp": "2026-12-08T00:00:00",
+      "theme": "global",
+      "category": "rig",
+      "mistake": "Seated character floats or overlaps floor without chair support.",
+      "fix_rule": "Place a chair prop directly under seated character pelvis (pelvisBottomY >= seatTopY - 0.02).",
+      "verified_frame": ""
+    },
+    {
+      "timestamp": "2026-12-08T00:00:00",
+      "theme": "ps1",
+      "category": "shader",
+      "mistake": "Smooth high-res textures break the PS1 retro aesthetic.",
+      "fix_rule": "Use NearestFilter on textures, flatShading: true, internal low-res canvas with image-rendering: pixelated, and vertex snap grid 0.04.",
+      "verified_frame": ""
+    }
+  ]
+}

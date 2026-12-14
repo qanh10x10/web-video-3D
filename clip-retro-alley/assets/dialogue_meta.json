@@ -1,0 +1,29 @@
+{
+  "total_duration": 16.125,
+  "lines": [
+    {
+      "start": 0.25,
+      "end": 4.402,
+      "speaker": "Yuki",
+      "text": "Wait... you pulled up to a rainy ramen alley at 2AM... in THAT shirt?"
+    },
+    {
+      "start": 4.682,
+      "end": 7.745,
+      "speaker": "Ren",
+      "text": "Main characters don't eat midnight ramen in a basic tee."
+    },
+    {
+      "start": 8.025,
+      "end": 11.835,
+      "speaker": "Yuki",
+      "text": "Bro, you're unemployed and acting like this is an anime ending."
+    },
+    {
+      "start": 12.285,
+      "end": 14.775,
+      "speaker": "Ren",
+      "text": "You met me at a very otaku time in my life."
+    }
+  ]
+}

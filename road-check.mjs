@@ -1,0 +1,15 @@
+import * as T from './dist/vendor/three.module.min.js';
+import {createMaterials,buildRoad} from './dist/road.js';
+import fs from 'node:fs';
+T.TextureLoader.prototype.load = function(url){ if(!fs.existsSync(new URL(url))) throw Error('Missing map: '+url);return new T.Texture()};
+const draw=new Proxy({},{get(){return ()=>{}},set(){return true}});
+globalThis.document={createElement:()=>({getContext:()=>draw})};
+let scene = new T.Scene(),materials=createMaterials(T),ref=new T.Texture(),target;
+let obj=buildRoad({THREE:T,scene,materials,centerX(z){let t=-z;return .02*t+2.6*Math.sin(.055*t)+1.05*Math.sin(.089*t+.32)-.33},reflection:{texture:ref,matrix:new T.Matrix4(),enabled:true,exclude(o){if(!target)target=o}}});
+let count=0,tri=0;
+scene.traverse(o=>{if(o.isMesh){count++;tri+=(o.geometry.index?.count||o.geometry.attributes.position.count)*(o.count||1)/3;
+if(!(o.geometry.boundingSphere?.radius>0||o.boundingSphere?.radius>0))throw Error('Invalid bounds: '+o.name); console.log(o.name,o.count||1)}});
+let j={uniforms:{},fragmentShader:T.ShaderLib.standard.fragmentShader,vertexShader:T.ShaderLib.standard.vertexShader};
+target.material.onBeforeCompile(j);
+if (!j.fragmentShader.includes('mirrorRoad')||!j.vertexShader.includes('laneUV')||j.uniforms.mirrorRoad.value!==ref)throw Error('shader contract broken');
+console.log('draws',count,'triangles',tri,'road normal y',target.geometry.attributes.normal.getY(20),'verified maps and patch');

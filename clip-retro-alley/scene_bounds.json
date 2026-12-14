@@ -1,0 +1,83 @@
+{
+  "characters": [
+    {
+      "name": "Ren",
+      "seated": true,
+      "pelvis_y": 0.48,
+      "box": { "min": [-0.65, 0.48, -8.62], "max": [-0.05, 1.56, -8.12] }
+    },
+    {
+      "name": "Yuki",
+      "seated": true,
+      "pelvis_y": 0.48,
+      "box": { "min": [-0.65, 0.48, -7.08], "max": [-0.05, 1.50, -6.58] }
+    },
+    {
+      "name": "NPC_Office_Male",
+      "seated": false,
+      "box": { "min": [2.25, 0.0, -14.80], "max": [2.85, 1.75, -14.20] }
+    },
+    {
+      "name": "NPC_Office_Female",
+      "seated": false,
+      "box": { "min": [1.65, 0.0, -15.60], "max": [2.25, 1.65, -15.00] }
+    },
+    {
+      "name": "NPC_Student",
+      "seated": false,
+      "box": { "min": [-0.55, 0.0, -19.80], "max": [0.05, 1.70, -19.20] }
+    },
+    {
+      "name": "NPC_Street",
+      "seated": false,
+      "box": { "min": [1.80, 0.0, -24.30], "max": [2.40, 1.72, -23.70] }
+    }
+  ],
+  "props": [
+    {
+      "name": "ren_stool",
+      "kind": "chair",
+      "box": { "min": [-0.56, 0.0, -8.49], "max": [-0.14, 0.48, -8.07] }
+    },
+    {
+      "name": "yuki_stool",
+      "kind": "chair",
+      "box": { "min": [-0.56, 0.0, -7.13], "max": [-0.14, 0.48, -6.71] }
+    },
+    {
+      "name": "ramen_table",
+      "kind": "table",
+      "box": { "min": [-0.83, 0.0, -8.06], "max": [0.13, 0.81, -7.14] }
+    },
+    {
+      "name": "may-ban-nuoc-ps2",
+      "kind": "vending",
+      "box": { "min": [-2.35, 0.03, -11.60], "max": [-1.55, 2.03, -10.40] }
+    },
+    {
+      "name": "thung-tai-che-ps2",
+      "kind": "bin",
+      "box": { "min": [-2.35, 0.03, -12.60], "max": [-1.55, 1.05, -11.80] }
+    },
+    {
+      "name": "bien-hieu-doc-ps2",
+      "kind": "signboard",
+      "box": { "min": [0.35, 2.35, -9.65], "max": [0.75, 4.35, -8.85] }
+    },
+    {
+      "name": "cuc-nong-dieu-hoa-ps2",
+      "kind": "ac",
+      "box": { "min": [2.25, 0.03, -6.50], "max": [3.05, 0.81, -5.50] }
+    },
+    {
+      "name": "cot-dien-den-duong-ps2",
+      "kind": "pole",
+      "box": { "min": [2.95, 0.03, -12.80], "max": [3.55, 5.23, -12.20] }
+    },
+    {
+      "name": "cot-den-giao-thong-ps2",
+      "kind": "traffic",
+      "box": { "min": [3.10, 0.03, -18.80], "max": [3.70, 4.63, -18.20] }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "title": "Con Hem Sau Mua - Retro Low-Poly",
+  "theme": "ps1",
+  "aspect_ratio": "16:9",
+  "jobs": [
+    {
+      "id": "reusable_rigs",
+      "outputs": [
+        "models/character3d.js",
+        "models/props3d.js",
+        "runtime/scene_engine.js"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "scene_composition",
+      "needs": [
+        "reusable_rigs"
+      ],
+      "outputs": [
+        "index.html",
+        "studio_project.json",
+        "studio_data.js",
+        "scene_bounds.json"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "lint_scene",
+      "needs": [
+        "scene_composition"
+      ],
+      "outputs": [
+        "lint_report.json"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "render_and_audit",
+      "needs": [
+        "lint_scene"
+      ],
+      "outputs": [
+        "out.mp4",
+        "frames/"
+      ],
+      "status": "pending"
+    }
+  ]
+}

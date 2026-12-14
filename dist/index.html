@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141923"><meta name="description" content="Đi bộ qua hẻm dân cư Nhật lúc chạng vạng sau cơn mưa. Cảnh 3D tương tác với hai chế độ PS2 và điện ảnh.">
+<title>雨上がり · Sau cơn mưa</title><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="viewport" role="img" aria-label="Cảnh 3D: con hẻm ở Nhật sau mưa"></div>
+<div id="scrim"></div>
+<div id="previewNotice" hidden>ẢNH XEM TRƯỚC · WEBGL 2 KHÔNG KHẢ DỤNG</div>
+<header id="mast">
+  <div class="wordmark"><span lang="ja">雨上がり</span><div><strong>SAU CƠN MƯA</strong><small>HẺM NHẬT · CHẠNG VẠNG</small></div></div>
+  <div class="actions">
+    <div id="styleButtons" class="segment" role="group" aria-label="Chế độ đồ họa">
+      <button data-style="ps2" title="Chế độ PS2 (P)" aria-pressed="true">PS2</button><button data-style="cinema" title="Chế độ điện ảnh (P)" aria-pressed="false">HDR</button>
+    </div>
+    <button id="sound" class="action" aria-pressed="false" title="Âm thanh (M)" aria-label="Bật âm thanh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 4 0 4-4v14l-4-4H3z"/><path class="audio-muted" d="m15 10 5 5m0-5-5 5"/><path class="audio-playing" d="M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></button>
+    <button id="settingsBtn" class="action" aria-expanded="false" aria-controls="settings" title="Cài đặt" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></svg></button>
+  </div>
+</header>
+<aside id="settings" hidden>
+ <div class="panel-label">HIỂN THỊ</div>
+ <label class="row" for="quality">Chất lượng <select id="quality"><option value="auto">Tự động</option><option value="low">Nhẹ</option><option value="medium">Vừa</option><option value="high">Cao</option></select></label>
+ <label class="row" for="motion">Rung camera <input type="checkbox" id="motion" checked></label>
+ <button id="photo" class="panel-link">Ẩn giao diện <kbd>H</kbd></button>
+ <button id="help" class="panel-link">Điều khiển <kbd>?</kbd></button>
+</aside>
+<main id="intro" aria-labelledby="title">
+  <div class="chapter"><i></i><span>01 / LOCAL ACCESS ROAD</span></div>
+  <h1 id="title">Sau cơn mưa<span>.</span></h1>
+  <p>Đèn nhà vừa lên. Mặt đường vẫn còn giữ màu trời.</p>
+  <button class="enter" id="enter" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 5v14l11-7Z"/></svg><span id="enterLabel">Đang dựng cảnh…</span></button>
+  <div id="err" role="status"></div>
+</main>
+<div class="reticle" id="reticle" aria-hidden="true"></div>
+<footer id="hud">
+   <div id="guide"><span class="status-dot"></span><span id="guideText">WASD để đi · Kéo để nhìn</span><button id="lock" title="Khóa chuột để nhìn tự do">Khóa chuột</button></div>
+   <div class="positions" role="group" aria-label="Vị trí tham quan">
+     <button data-stop="0" aria-label="Đầu ngõ" title="Đầu ngõ (1)" aria-current="true">01<span> Đầu ngõ</span></button>
+     <button data-stop="1" aria-label="Khúc cua" title="Khúc cua (2)" aria-current="false">02<span> Khúc cua</span></button>
+     <button data-stop="2" aria-label="Cuối ngõ" title="Cuối ngõ (3)" aria-current="false">03<span> Cuối ngõ</span></button>
+   </div>
+</footer>
+<div id="touchMove" aria-label="Cần điều khiển di chuyển" hidden><div class="stick"></div></div>
+<button id="showUi" hidden title="Hiện giao diện (H)" aria-label="Hiện giao diện">↗</button>
+<noscript>Cần bật JavaScript để mở cảnh 3D.</noscript>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
