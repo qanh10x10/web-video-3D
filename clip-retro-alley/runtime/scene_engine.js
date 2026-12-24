@@ -220,7 +220,7 @@ export function createStudioEngine(canvas, project) {
 
   // Ramen Bowls, Chopsticks, Tea Cups & Steam Wisps on y = 0.81
   const steamWisps = [];
-  function addRamenBowl(bx, bz) {
+  function addRamenBowl(bx, bz, withChopsticks = true) {
     const bowlGroup = new THREE.Group();
     bowlGroup.position.set(bx, 0.81, bz);
 
@@ -277,12 +277,14 @@ export function createStudioEngine(canvas, project) {
     bowlGroup.add(nori);
 
     // Chopsticks beside bowl
-    const chopMat = new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.7 });
-    for (const cOff of [0.0, 0.016]) {
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.002, 0.22, 6), chopMat);
-      stick.rotation.z = Math.PI / 2;
-      stick.position.set(0.0, 0.006, 0.15 + cOff);
-      bowlGroup.add(stick);
+    if (withChopsticks) {
+      const chopMat = new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.7 });
+      for (const cOff of [0.0, 0.016]) {
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.002, 0.22, 6), chopMat);
+        stick.rotation.z = Math.PI / 2;
+        stick.position.set(0.0, 0.006, 0.15 + cOff);
+        bowlGroup.add(stick);
+      }
     }
 
     // 3 Deterministic soft radial-gradient steam wisps
@@ -315,8 +317,8 @@ export function createStudioEngine(canvas, project) {
     booth.add(bowlGroup);
   }
 
-  addRamenBowl(tx, tz - 0.22); // Ren's bowl
-  addRamenBowl(tx, tz + 0.22); // Yuki's bowl
+  addRamenBowl(tx, tz - 0.22, false); // Ren's bowl (Ren holds chopsticks in hand)
+  addRamenBowl(tx, tz + 0.22, true);  // Yuki's bowl
 
   // Tea cups & condiment bottle
   const cupMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 });
@@ -379,6 +381,167 @@ export function createStudioEngine(canvas, project) {
       );
     });
 
+  let mouthCues = [];
+  const cuesPromise = fetch('./assets/lipsync_cues.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && Array.isArray(data.mouthCues)) {
+        mouthCues = data.mouthCues;
+      }
+    })
+    .catch(() => {});
+
+  const VISEME_SHAPES = {
+    X: { weights: [0, 0, 0, 0, 0, 0], open: 0.0, width: 1.0 },
+    A: { weights: [1, 0, 0, 0, 0, 0], open: 0.03, width: 0.95 },
+    B: { weights: [0, 1, 0, 0, 0, 0], open: 0.34, width: 1.12 },
+    C: { weights: [0, 0, 1, 0, 0, 0], open: 0.68, width: 1.05 },
+    D: { weights: [0, 0, 0, 1, 0, 0], open: 1.00, width: 1.02 },
+    E: { weights: [0, 0, 0, 0, 1, 0], open: 0.56, width: 0.78 },
+    F: { weights: [0, 0, 0, 0, 0, 1], open: 0.28, width: 0.56 },
+    G: { weights: [0, 0.65, 0, 0, 0, 0.35], open: 0.30, width: 0.92 },
+    H: { weights: [0, 0, 0.7, 0.3, 0, 0], open: 0.78, width: 1.04 },
+  };
+
+  function getCueValueAt(t) {
+    if (!mouthCues.length) return 'X';
+    for (let i = 0; i < mouthCues.length; i++) {
+      const c = mouthCues[i];
+      if (t >= c.start && t <= c.end) return c.value || 'X';
+    }
+    return 'X';
+  }
+
+  function getVisemeWeightsAt(t, speaker, activeCap) {
+    const out = [0, 0, 0, 0, 0, 0];
+    if (!activeCap || activeCap.speaker !== speaker) {
+      return { weights: out, open: 0.0, width: 1.0 };
+    }
+    const envIn = smoothstep(activeCap.start, activeCap.start + 0.08, t);
+    const envOut = 1.0 - smoothstep(activeCap.end - 0.10, activeCap.end, t);
+    const env = envIn * envOut;
+    if (env <= 0.001) {
+      return { weights: out, open: 0.0, width: 1.0 };
+    }
+
+    // Smooth 55ms crossfade between adjacent Rhubarb viseme cues
+    const dt = 0.028;
+    const vPrev = VISEME_SHAPES[getCueValueAt(t - dt)] || VISEME_SHAPES.X;
+    const vCurr = VISEME_SHAPES[getCueValueAt(t)] || VISEME_SHAPES.X;
+    const vNext = VISEME_SHAPES[getCueValueAt(t + dt)] || VISEME_SHAPES.X;
+
+    let open = 0;
+    let width = 0;
+    for (let i = 0; i < 6; i++) {
+      out[i] = (0.25 * vPrev.weights[i] + 0.50 * vCurr.weights[i] + 0.25 * vNext.weights[i]) * env;
+    }
+    open = (0.25 * vPrev.open + 0.50 * vCurr.open + 0.25 * vNext.open) * env;
+    width = 0.25 * vPrev.width + 0.50 * vCurr.width + 0.25 * vNext.width;
+
+    // Fallback subtle syllable pulse if cues failed to load
+    if (!mouthCues.length) {
+      const p = 0.45 + 0.45 * Math.sin(t * 14.0);
+      out[2] = p * env * 0.7;
+      open = p * env * 0.65;
+      width = 1.0;
+    }
+    return { weights: out, open, width };
+  }
+
+  function createMouthRig(headBone, root, mouthInRoot) {
+    // Compute exact local mouth position & orientation inside Head bone
+    root.updateMatrixWorld(true);
+    const mouthWorld = mouthInRoot.clone();
+    root.localToWorld(mouthWorld);
+    const mouthLocal = headBone.worldToLocal(mouthWorld.clone());
+
+    const mouthGroup = new THREE.Group();
+    mouthGroup.name = 'MouthAperture3D';
+    mouthGroup.position.copy(mouthLocal);
+
+    // Align mouthGroup +Z to face forward in root (+Z)
+    const rootForwardWorld = new THREE.Vector3(0, 0, 1).transformDirection(root.matrixWorld);
+    const headInvQuat = new THREE.Quaternion();
+    headBone.getWorldQuaternion(headInvQuat).invert();
+    const localFwd = rootForwardWorld.clone().applyQuaternion(headInvQuat).normalize();
+    const qAlign = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), localFwd);
+    mouthGroup.quaternion.copy(qAlign);
+
+    // Dark interior mouth cavity + subtle upper teeth strip (polygonOffset prevents skin clipping)
+    const cavityMat = new THREE.MeshBasicMaterial({
+      color: 0x24070c,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+    const cavity = new THREE.Mesh(new THREE.CircleGeometry(0.019, 14), cavityMat);
+    cavity.scale.set(1.28, 0.78, 1.0);
+    mouthGroup.add(cavity);
+
+    const teethMat = new THREE.MeshBasicMaterial({
+      color: 0xf8fafc,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    });
+    const teeth = new THREE.Mesh(new THREE.PlaneGeometry(0.024, 0.006), teethMat);
+    teeth.position.set(0, 0.006, 0.0015);
+    mouthGroup.add(teeth);
+
+    headBone.add(mouthGroup);
+    mouthGroup.visible = false;
+
+    return {
+      update(open, width) {
+        if (open < 0.05) {
+          mouthGroup.visible = false;
+          return;
+        }
+        mouthGroup.visible = true;
+        mouthGroup.scale.set(width, Math.max(0.24, Math.min(1.25, open * 1.15)), 1.0);
+        teeth.visible = open > 0.20;
+      },
+    };
+  }
+
+  function attachHeldChopsticks(rightHandBone, root) {
+    const grip = new THREE.Group();
+    grip.name = 'HeldChopsticks';
+
+    // Sub-group along local +Z so chopsticks and noodle tip share exact coordinates
+    const chopGroup = new THREE.Group();
+    chopGroup.position.set(0.0, -0.012, 0.025);
+    chopGroup.rotation.set(0.32, 0.25, 0.0);
+
+    const chopMat = new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.65 });
+    for (const off of [-0.006, 0.006]) {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0032, 0.24, 6), chopMat);
+      stick.rotation.x = Math.PI / 2;
+      stick.position.set(off, 0.0, 0.08);
+      stick.castShadow = true;
+      chopGroup.add(stick);
+    }
+
+    // Curled golden noodle strand pinched right at chopstick tip (z = 0.195)
+    const noodleMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 });
+    const noodleLoop = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0038, 6, 12), noodleMat);
+    noodleLoop.position.set(0.0, 0.0, 0.195);
+    chopGroup.add(noodleLoop);
+    const noodleHang = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0022, 0.05, 6), noodleMat);
+    noodleHang.position.set(0.0, -0.026, 0.195);
+    chopGroup.add(noodleHang);
+
+    grip.add(chopGroup);
+
+    // Scale inversely to hand bone world scale so chopsticks are true real-world size
+    root.updateMatrixWorld(true);
+    const ws = new THREE.Vector3();
+    rightHandBone.getWorldScale(ws);
+    grip.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+    rightHandBone.add(grip);
+    return grip;
+  }
+
   const charControllers = [];
 
   function setupSeatedCharacter(gltf, targetHeight, stoolPos, rotY, mode) {
@@ -389,90 +552,178 @@ export function createStudioEngine(canvas, project) {
     scene.add(root);
 
     const tracked = [
-      'Spine', 'Spine01', 'Spine02', 'Head',
-      'LeftShoulder', 'LeftArm', 'LeftForeArm',
-      'RightShoulder', 'RightArm', 'RightForeArm',
-      'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg',
+      'Hips', 'Spine', 'Spine01', 'Spine02', 'neck', 'Head',
+      'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand',
+      'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
+      'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot',
     ];
     const bones = {};
-    const restQuat = {};
+    const restLocalQuat = {};
+    const parentRestRootQuatInv = {};
+    const restRootQuat = {};
+
+    root.updateMatrixWorld(true);
+    const rootWorldQuatInv = new THREE.Quaternion();
+    root.getWorldQuaternion(rootWorldQuatInv).invert();
+
     root.traverse((o) => {
       if (o.isBone && tracked.includes(o.name)) {
         bones[o.name] = o;
-        restQuat[o.name] = o.quaternion.clone();
+        restLocalQuat[o.name] = o.quaternion.clone();
+
+        const bWorldQ = new THREE.Quaternion();
+        o.getWorldQuaternion(bWorldQ);
+        restRootQuat[o.name] = rootWorldQuatInv.clone().multiply(bWorldQ);
+
+        const pWorldQ = new THREE.Quaternion();
+        if (o.parent) o.parent.getWorldQuaternion(pWorldQ);
+        const pRootQ = rootWorldQuatInv.clone().multiply(pWorldQ);
+        parentRestRootQuatInv[o.name] = pRootQ.invert();
       }
     });
 
-    const tmpE = new THREE.Euler();
-    const tmpQ = new THREE.Quaternion();
-    function applyDeltaEuler(name, rx, ry, rz) {
-      const b = bones[name];
-      const rq = restQuat[name];
-      if (!b || !rq) return;
-      tmpQ.setFromEuler(tmpE.set(rx, ry, rz));
-      b.quaternion.copy(rq).multiply(tmpQ);
+    // Collect SkinnedMeshes with viseme morph targets
+    const morphMeshes = [];
+    root.traverse((o) => {
+      if ((o.isMesh || o.isSkinnedMesh) && o.morphTargetDictionary && o.morphTargetInfluences) {
+        morphMeshes.push(o);
+      }
+    });
+
+    // Create 3D mouth cavity rig on Head bone at exact measured mouth position
+    let mouthRig = null;
+    if (bones.Head) {
+      // Measured in Blender (scale 0.01, Y-up GLTF): Ren=(0, 1.580, 0.095), Yuki=(-0.0041, 1.656, 0.077)
+      // Placed slightly proud of lip surface (+0.005m) with polygonOffset so mouth opens visibly
+      const mouthInRoot =
+        mode === 'Ren'
+          ? new THREE.Vector3(0.0, 1.577, 0.100)
+          : new THREE.Vector3(-0.0041, 1.654, 0.082);
+      mouthRig = createMouthRig(bones.Head, root, mouthInRoot);
     }
 
-    const qUpL = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI * 0.52, 0.08, 0.05));
-    const qUpR = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI * 0.52, -0.08, -0.05));
-    const qLow = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI * 0.48, 0, 0));
+    // Attach chopsticks to Ren's RightHand
+    if (mode === 'Ren' && bones.RightHand) {
+      attachHeldChopsticks(bones.RightHand, root);
+    }
 
-    const updateAt = (t, beatInfo) => {
+    // Apply rotation defined in character root space (X=pitch, Y=yaw, Z=roll) safely across any bone rest orientation
+    const tmpE = new THREE.Euler();
+    const tmpRootDelta = new THREE.Quaternion();
+    const tmpLocalTarget = new THREE.Quaternion();
+    function applyRootEuler(name, rx, ry, rz) {
+      const b = bones[name];
+      const pInv = parentRestRootQuatInv[name];
+      const rRoot = restRootQuat[name];
+      if (!b || !pInv || !rRoot) return;
+      tmpRootDelta.setFromEuler(tmpE.set(rx, ry, rz, 'YXZ'));
+      // targetRootQ = tmpRootDelta * restRootQ -> localQ = parentRestRootQ^-1 * targetRootQ
+      // Note: parent may also rotate, so we apply delta in parent-independent root approximation using restLocal * (rRoot^-1 * tmpRootDelta * rRoot)
+      tmpLocalTarget.copy(rRoot).invert().multiply(tmpRootDelta).multiply(rRoot);
+      b.quaternion.copy(restLocalQuat[name]).multiply(tmpLocalTarget);
+    }
+
+    const updateAt = (t, beatInfo, activeCap) => {
       const { t2, t3, t4 } = beatInfo;
-      const breath = Math.sin(t * 1.4);
+      const breath = Math.sin(t * 1.45);
 
-      // Seated legs (fixed smoothly on stools)
-      if (bones.LeftUpLeg) bones.LeftUpLeg.quaternion.copy(qUpL);
-      if (bones.RightUpLeg) bones.RightUpLeg.quaternion.copy(qUpR);
-      if (bones.LeftLeg) bones.LeftLeg.quaternion.copy(qLow);
-      if (bones.RightLeg) bones.RightLeg.quaternion.copy(qLow);
+      // 1. Seated lower body (thighs forward, shins down, feet resting on deck)
+      applyRootEuler('LeftUpLeg', -Math.PI * 0.48, 0.06, 0.03);
+      applyRootEuler('RightUpLeg', -Math.PI * 0.48, -0.06, -0.03);
+      applyRootEuler('LeftLeg', Math.PI * 0.47, 0.0, 0.0);
+      applyRootEuler('RightLeg', Math.PI * 0.47, 0.0, 0.0);
+      applyRootEuler('LeftFoot', 0.04, 0.0, 0.0);
+      applyRootEuler('RightFoot', 0.04, 0.0, 0.0);
 
-      // Smooth speaking envelope (0..1) with 0.6s smoothstep fade
-      let speakEnv = 0.0;
-      if (mode === 'Yuki') {
-        if (t < t2) speakEnv = 1.0 - smoothstep(t2 - 0.6, t2, t);
-        else if (t >= t3 && t < t4) speakEnv = smoothstep(t3, t3 + 0.6, t) * (1.0 - smoothstep(t4 - 0.6, t4, t));
-      } else if (mode === 'Ren') {
-        if (t >= t2 && t < t3) speakEnv = smoothstep(t2, t2 + 0.6, t) * (1.0 - smoothstep(t3 - 0.6, t3, t));
+      // 2. Lip-sync (3D morph targets + 3D mouth aperture)
+      const vis = getVisemeWeightsAt(t, mode, activeCap);
+      for (const m of morphMeshes) {
+        const dict = m.morphTargetDictionary;
+        for (let i = 0; i < 6; i++) {
+          const k = `viseme_${String.fromCharCode(65 + i)}`;
+          if (dict[k] !== undefined) {
+            m.morphTargetInfluences[dict[k]] = vis.weights[i];
+          }
+        }
+      }
+      if (mouthRig) {
+        mouthRig.update(vis.open, vis.width);
       }
 
-      // Relaxed seated arms (lowered from T-pose down beside torso, elbows softly bent toward lap)
-      const armGest = speakEnv * 0.08 * Math.sin(t * 1.5);
-      applyDeltaEuler('LeftShoulder', 0.0, 0.0, breath * 0.012);
-      applyDeltaEuler('RightShoulder', 0.0, 0.0, -breath * 0.012);
-      applyDeltaEuler('LeftArm', 0.22 + armGest * 0.5, 0.0, -1.05);
-      applyDeltaEuler('RightArm', 0.22 - armGest * 0.5, 0.0, 1.05);
-      applyDeltaEuler('LeftForeArm', 0.55 + armGest, 0.0, 0.0);
-      applyDeltaEuler('RightForeArm', 0.55 + armGest, 0.0, 0.0);
+      // 3. Smooth speaking envelope & upper-body / arm ramen-table choreography
+      const w1 = 1.0 - smoothstep(t2 - 0.45, t2, t);
+      const w2 = smoothstep(t2 - 0.45, t2, t) * (1.0 - smoothstep(t3 - 0.45, t3, t));
+      const w3 = smoothstep(t3 - 0.45, t3, t) * (1.0 - smoothstep(t4 - 0.45, t4, t));
+      const w4 = smoothstep(t4 - 0.45, t4, t);
 
-      // Calm, slow upper-body & head acting per beat (100% pure-rig continuous math)
       if (mode === 'Yuki') {
-        const w1 = 1.0 - smoothstep(t2 - 0.6, t2, t);
-        const w2 = smoothstep(t2 - 0.6, t2, t) * (1.0 - smoothstep(t3 - 0.6, t3, t));
-        const w3 = smoothstep(t3 - 0.6, t3, t) * (1.0 - smoothstep(t4 - 0.6, t4, t));
+        const talk1 = w1 * (0.5 + 0.5 * Math.sin(t * 4.2));
+        const talk3 = w3 * (0.5 + 0.5 * Math.sin((t - t3) * 4.8));
 
-        const spinePitch = w1 * 0.04 - w2 * 0.03 + w3 * 0.03 + breath * 0.015;
-        applyDeltaEuler('Spine01', spinePitch, 0.0, 0.0);
-        applyDeltaEuler('Spine02', breath * 0.01, 0.0, 0.0);
+        // Spine leans forward toward table when teasing Ren, relaxes back when listening
+        const spinePitch = w1 * 0.10 - w2 * 0.04 + w3 * 0.08 + breath * 0.015;
+        applyRootEuler('Spine02', spinePitch * 0.4, 0.0, 0.0);
+        applyRootEuler('Spine01', spinePitch * 0.35, 0.0, 0.0);
+        applyRootEuler('Spine', spinePitch * 0.25, 0.0, 0.0);
 
-        const headRx = w1 * (0.03 * Math.sin(t * 1.7)) - w3 * 0.04;
-        const headRy = w3 * (0.09 * Math.sin((t - t3) * 2.2));
-        const headRz = w1 * (0.05 * Math.sin(t * 1.0)) - w2 * 0.05 + (1 - w1 - w2 - w3) * 0.04;
-        applyDeltaEuler('Head', headRx, headRy, headRz);
+        // Yuki is in ~66 deg A-pose: tuck arms comfortably inward toward ramen bowl above table
+        const lArmFwd = -0.52 - w3 * (0.14 + 0.10 * talk3);
+        const lForeBend = -0.98 - w3 * (0.24 + 0.14 * Math.sin(t * 5.2));
+        const rArmFwd = -0.54 - w1 * (0.16 + 0.12 * talk1) - w3 * (0.12 + 0.10 * Math.cos(t * 4.6));
+        const rForeBend = -1.00 - w1 * (0.26 + 0.15 * Math.sin(t * 4.5)) - w3 * (0.22 + 0.12 * Math.cos(t * 5.0));
+
+        applyRootEuler('LeftShoulder', 0.0, 0.0, breath * 0.015);
+        applyRootEuler('RightShoulder', 0.0, 0.0, -breath * 0.015);
+        applyRootEuler('LeftArm', lArmFwd, 0.26, -0.20);
+        applyRootEuler('RightArm', rArmFwd, -0.26, 0.20);
+        applyRootEuler('LeftForeArm', lForeBend, 0.44, 0.0);
+        applyRootEuler('RightForeArm', rForeBend, -0.44, 0.0);
+        applyRootEuler('LeftHand', -0.10, 0.0, 0.12);
+        applyRootEuler('RightHand', -0.12 - w1 * 0.12, 0.0, -0.12);
+
+        // Expressive neck + head acting
+        const headPitch = w1 * (-0.04 + 0.04 * Math.sin(t * 2.4)) + w2 * 0.04 - w3 * 0.05;
+        const headYaw = w1 * (0.06 * Math.sin(t * 1.8)) + w3 * (0.11 * Math.sin((t - t3) * 2.6));
+        const headRoll = w1 * (0.07 * Math.sin(t * 1.4)) - w2 * 0.06 + w4 * 0.05;
+        applyRootEuler('neck', headPitch * 0.4, headYaw * 0.35, headRoll * 0.35);
+        applyRootEuler('Head', headPitch * 0.6, headYaw * 0.65, headRoll * 0.65);
       } else if (mode === 'Ren') {
-        const w1 = 1.0 - smoothstep(t2 - 0.6, t2, t);
-        const w2 = smoothstep(t2 - 0.6, t2, t) * (1.0 - smoothstep(t3 - 0.6, t3, t));
-        const w3 = smoothstep(t3 - 0.6, t3, t) * (1.0 - smoothstep(t4 - 0.6, t4, t));
-        const w4 = smoothstep(t4 - 0.6, t4, t);
+        // Ren eats ramen with right-hand chopsticks while reacting & delivering deadpan lines
+        const eatLift =
+          w1 * smoothstep(1.2, 2.8, t) * 0.45 +
+          w3 * Math.sin(smoothstep(t3 + 0.4, t4 - 0.5, t) * Math.PI) * 0.85;
 
-        const spinePitch = -w1 * 0.04 + w2 * 0.02 - w3 * 0.05 - w4 * 0.05 + breath * 0.015;
-        applyDeltaEuler('Spine01', spinePitch, 0.0, 0.0);
-        applyDeltaEuler('Spine02', breath * 0.01, 0.0, 0.0);
+        const spinePitch = -w1 * 0.04 + w2 * 0.03 - w3 * 0.03 - w4 * 0.05 + breath * 0.015;
+        applyRootEuler('Spine02', spinePitch * 0.4, 0.0, 0.0);
+        applyRootEuler('Spine01', spinePitch * 0.35, 0.0, 0.0);
+        applyRootEuler('Spine', spinePitch * 0.25, 0.0, 0.0);
 
-        const turn = smoothstep(t4, t4 + 1.1, t);
-        const headRx = w1 * (0.025 * Math.sin(t * 1.1)) - turn * 0.04;
-        const headRy = w2 * (0.05 * Math.sin((t - t2) * 1.3)) + turn * 0.34;
-        applyDeltaEuler('Head', headRx, headRy, 0.0);
+        // Ren is in ~46 deg A-pose: tuck Z (-0.36 L, +0.36 R), bring arms inward above table
+        const lArmFwd = -0.56 - w2 * (0.14 + 0.10 * Math.sin((t - t2) * 3.8));
+        const lForeBend = -0.96 - w2 * (0.22 + 0.14 * Math.sin((t - t2) * 4.2));
+        const rArmFwd = -0.54 - eatLift * 0.26;
+        const rForeBend = -0.98 - eatLift * 0.50;
+
+        applyRootEuler('LeftShoulder', 0.0, 0.0, breath * 0.012);
+        applyRootEuler('RightShoulder', 0.0, 0.0, -breath * 0.012);
+        applyRootEuler('LeftArm', lArmFwd, 0.24, -0.38);
+        applyRootEuler('RightArm', rArmFwd, -0.24, 0.38);
+        applyRootEuler('LeftForeArm', lForeBend, 0.42, 0.0);
+        applyRootEuler('RightForeArm', rForeBend, -0.32, 0.0);
+        applyRootEuler('LeftHand', -0.10, 0.0, 0.08);
+        applyRootEuler('RightHand', -0.16 - eatLift * 0.10, 0.0, -0.10);
+
+        // Deadpan head acting + dramatic anime-ending gaze toward glowing wet alley (+X = +yaw in Ren's root)
+        const alleyTurn = smoothstep(t4 + 0.3, t4 + 1.5, t);
+        const headPitch =
+          w1 * (0.04 + 0.03 * Math.sin(t * 1.4)) -
+          w2 * 0.03 +
+          w3 * (0.08 * eatLift) -
+          alleyTurn * 0.04;
+        const headYaw = w2 * (0.06 * Math.sin((t - t2) * 1.8)) - alleyTurn * 0.42;
+        const headRoll = w2 * 0.04 * Math.sin((t - t2) * 1.5);
+        applyRootEuler('neck', headPitch * 0.4, headYaw * 0.35, headRoll * 0.3);
+        applyRootEuler('Head', headPitch * 0.6, headYaw * 0.65, headRoll * 0.7);
       }
     };
 
@@ -546,7 +797,7 @@ export function createStudioEngine(canvas, project) {
     new Promise((res) => setTimeout(res, 2500)),
   ]);
 
-  const ready = Promise.all([glbPromises, safeTextures]).then(() => {
+  const ready = Promise.all([glbPromises, safeTextures, cuesPromise]).then(() => {
     ame.refreshMaterials();
     camera.position.set(tx + 1.85, 1.38, tz + 0.15);
     camera.lookAt(tx - 0.15, 1.10, tz);
@@ -574,7 +825,7 @@ export function createStudioEngine(canvas, project) {
     const beatInfo = { t2, t3, t4 };
 
     for (const ctrl of charControllers) {
-      ctrl.updateAt(time, beatInfo);
+      ctrl.updateAt(time, beatInfo, activeCap);
     }
 
     // Deterministic steam wisps rising from both bowls
